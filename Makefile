@@ -3,6 +3,12 @@ CFLAGS = -Wall -g
 LDFLAGS = -lcurl -lcjson
 SRCS = ds.c tool_calls.c
 OBJS = $(SRCS:.c=.o)
+PREFIX ?= /usr/local
+BINDIR = $(PREFIX)/bin
+DESTDIR ?=
+INSTALL ?= install
+INSTALL_PROGRAM ?= $(INSTALL)
+
 TARGET = ds
 
 all: $(TARGET)
@@ -27,4 +33,13 @@ clean:
 
 rebuild: clean all
 
-.PHONY: all clean rebuild
+install-strip:
+	$(MAKE) INSTALL_PROGRAM='$(INSTALL_PROGRAM) -s' install
+
+installdirs:
+	mkdir -p $(DESTDIR)$(BINDIR)
+
+install: installdirs
+	$(INSTALL_PROGRAM) -m 755 $(TARGET) $(DESTDIR)$(BINDIR)/$(TARGET)
+
+.PHONY: all clean rebuild install install-strip installdirs

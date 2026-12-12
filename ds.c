@@ -22,6 +22,7 @@ enum prompt_res_enum {PROMPT_SUCCESS, PROMPT_BREAK, PROMPT_GOTOPROMPT, PROMPT_SK
 enum ask_online_res_enum {ASK_CONTINUE, ASK_BREAK};
 
 void parse_config(const cJSON*, cJSON*, char**, char**, char**, char**);
+void show_help(void);
 
 struct GlobalVar {
     int start_idx;  // 解析返回的数据块开始位置
@@ -29,6 +30,10 @@ struct GlobalVar {
 } glob_var;
 
 int rstrip(char *str) {
+    if (str == NULL || *str == '\0') {
+        return 1;
+    }
+
     int end = strlen(str) - 1;
 
     // 去掉末尾空格
@@ -304,6 +309,7 @@ enum ask_online_res_enum ask_online(struct Memory* pmem, cJSON* data_root, char*
     curl_global_init(CURL_GLOBAL_DEFAULT);
     curl = curl_easy_init();
     if(curl==NULL) {
+        curl_global_cleanup();
         exit(1);
     }
 
@@ -670,6 +676,11 @@ enum prompt_res_enum chat_prompt(char** final_msg, struct Memory* pmem, cJSON* d
             free(cmd);
             free(buffer);
             return PROMPT_GOTOPROMPT;
+        } else if(strcmp(token, "/help") == 0) {
+            show_help();
+            free(cmd);
+            free(buffer);
+            return PROMPT_GOTOPROMPT;
         }
     }
     if(*final_msg) {
@@ -935,9 +946,9 @@ void parse_config(const cJSON* config, cJSON* data_root, char** base_url, char**
         exit(1);
     }
     // 获取temperature
-    int temperature = 1;
+    double temperature = 1;
     if (cJSON_HasObjectItem(config, "temperature")) {
-        temperature = cJSON_GetObjectItem(config, "temperature")->valueint;
+        temperature = cJSON_GetObjectItem(config, "temperature")->valuedouble;
     } else {
         perror("no temperature found!");
         exit(1);
@@ -1119,7 +1130,7 @@ void ensure_config_files() {
             char api_key[1024];
             if (fgets(api_key, sizeof(api_key), stdin) == NULL) {
                 perror("read api key failed!");
-                return exit(1);
+                exit(1);
             }
             api_key[strcspn(api_key, "\n")] = '\0';
             cJSON_SetValuestring(sel_api_key, strdup(api_key));
@@ -1184,6 +1195,13 @@ void show_help() {
     printf("\t-o: max output tokens(max 384K)\n");
     printf("\t-k: set thinking mode enabled\n");
     printf("\t-u: set outputing usage\n");
+
+    printf("in program commands:\n");
+    printf("\t/save [filename]: save conversation to file\n");
+    printf("\t/load [filename]: load conversation from file\n");
+    printf("\t/print [history|debug]: print conversation history or debug\n");
+    printf("\t/help: print this help\n");
+    printf("\t/bye: quit this conversation\n");
 }
 
 int main(int argc, char **argv)
@@ -1195,6 +1213,7 @@ int main(int argc, char **argv)
     ensure_config_files();
     cJSON* config = read_config();
     char* question = NULL;
+    char *endptr;
     while ((opt = getopt(argc, argv, "hcs:t:p:q:v:m:r:e:o:ku")) != -1) {
         switch(opt) {
             case 'h':
@@ -1203,7 +1222,7 @@ int main(int argc, char **argv)
             case 'c':
                 chat_flag = 1;
                 break;
-            case 's':
+            case 's': {
                 if(strlen(optarg)>1) {
                     perror("stream argument error!");
                     exit(1);
@@ -1227,6 +1246,7 @@ int main(int argc, char **argv)
                     cJSON_AddBoolToObject(config, "stream", stream_opt); // 如果键不存在，添加键值对
                 }
                 break;
+            }
             case 't':
                 if(strlen(optarg)>1) {
                     perror("tool calls argument error!");
@@ -1291,7 +1311,6 @@ int main(int argc, char **argv)
                 break;
             case 'e':
                 cJSON* temperature = cJSON_GetObjectItem(config, "temperature");
-                char *endptr;
                 double temperature_val = strtod(optarg, &endptr);
                 if (*endptr != '\0') {
                     perror("no legacy temperature value!");
@@ -1327,9 +1346,9 @@ int main(int argc, char **argv)
             case 'u':
                 cJSON* include_usage = cJSON_GetObjectItem(config, "include_usage");
                 if(include_usage) {
-                    cJSON_SetNumberValue(include_usage, 1);
+                    cJSON_SetBoolValue(include_usage, 1);
                 } else {
-                    cJSON_AddNumberToObject(config, "include_usage", 1);
+                    cJSON_AddBoolToObject(config, "include_usage", 1);
                 }
                 break;
             case '?':
@@ -1345,11 +1364,12 @@ int main(int argc, char **argv)
         char buffer[buffer_size];
         int msg_size = 1;
         while(fgets(buffer, buffer_size, stdin) != NULL) {
-            msg_size += rstrip(buffer);
+            int buffer_len = rstrip(buffer);
+            msg_size += buffer_len;
             char* temp = (char*)realloc(msg, sizeof(char)*msg_size);
             if (temp) {
                 msg = temp;
-                strncat(msg, buffer, msg_size);
+                strncat(msg, buffer, buffer_len-1);
             } else {
                 free(msg);  // 失败时释放旧内存
                 return 1;

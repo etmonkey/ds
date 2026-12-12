@@ -32,7 +32,7 @@ static const char TOOL_CALLS_JSON[] =
 "        \"type\": \"function\",\n"
 "        \"function\": {\n"
 "            \"name\": \"make_file\",\n"
-"            \"description\": \"create file in the directory, directory will be automatically created recursively.\",\n"
+"            \"description\": \"create an empty file in the directory, directory will be automatically created recursively.\",\n"
 "            \"parameters\": {\n"
 "                \"type\": \"object\",\n"
 "                \"properties\": {\n"

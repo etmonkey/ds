@@ -30,7 +30,7 @@
         "type": "function",
         "function": {
             "name": "make_file",
-            "description": "create file in the directory, directory will be automatically created recursively.",
+            "description": "create an empty file in the directory, directory will be automatically created recursively.",
             "parameters": {
                 "type": "object",
                 "properties": {
