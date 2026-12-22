@@ -4,7 +4,7 @@
             "base_url": "https://api.deepseek.com/chat/completions",
             "api_key":  "",
             "model": {
-                "flash": "deepseek-v4-flash",
+                "flash": "deepseek-flash",
                 "pro": "deepseek-v4-pro"
             }
         },

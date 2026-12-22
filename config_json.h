@@ -6,7 +6,7 @@ static const char CONFIG_JSON[] =
 "            \"base_url\": \"https://api.deepseek.com/chat/completions\",\n"
 "            \"api_key\":  \"\",\n"
 "            \"model\": {\n"
-"                \"flash\": \"deepseek-v4-flash\",\n"
+"                \"flash\": \"deepseek-flash\",\n"
 "                \"pro\": \"deepseek-v4-pro\"\n"
 "            }\n"
 "        },\n"

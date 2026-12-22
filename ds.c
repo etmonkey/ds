@@ -14,7 +14,7 @@
 
 #define DEBUG 0
 
-#define MAX_TOOLCALL_ITER 5
+#define MAX_TOOLCALL_ITER 10
 #define MAX_CONTEXT_SIZE 1024*1024
 #define MAX_MSG_FACTOR 0.7
 
@@ -37,7 +37,7 @@ int rstrip(char *str) {
     int end = strlen(str) - 1;
 
     // 去掉末尾空格
-    while (isspace((unsigned char)str[end]) && str[end]!='\n') {
+    while (end >= 0 && isspace((unsigned char)str[end]) && str[end]!='\n') {
         end--;
     }
 
@@ -55,12 +55,12 @@ char* strip(char *str) {
 
     char *end = str + strlen(str) - 1;
     // 去掉末尾空格
-    while (isspace((unsigned char)(*end)))
+    while (end >= str && isspace((unsigned char)(*end)))
     {
         end--;
     }
     // 去掉开头空格
-    while (isspace((unsigned char)(*str)))
+    while (end >= str && isspace((unsigned char)(*str)))
     {
         str++;
     }
@@ -1080,6 +1080,47 @@ cJSON* read_config() {
 }
 
 /**
+ * 创建文件夹
+ */
+int mkdir_p(const char *path, mode_t mode) {
+    if (path == NULL || path[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+
+    char *tmp = strdup(path);
+    if (tmp == NULL) {
+        return -1;
+    }
+
+    size_t len = strlen(tmp);
+    /* 去掉末尾的 '/'，避免最后一级为空 */
+    if (len > 1 && tmp[len - 1] == '/') {
+        tmp[len - 1] = '\0';
+    }
+
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            if (mkdir(tmp, mode) != 0 && errno != EEXIST) {
+                free(tmp);
+                return -1;
+            }
+            *p = '/';
+        }
+    }
+
+    /* 创建最后一级 */
+    if (mkdir(tmp, mode) != 0 && errno != EEXIST) {
+        free(tmp);
+        return -1;
+    }
+
+    free(tmp);
+    return 0;
+}
+
+/**
  * 确保~/.ds/文件夹下存在配置文件
  */
 void ensure_config_files() {
@@ -1089,6 +1130,9 @@ void ensure_config_files() {
         exit(1);
     }
     // save config file
+    char* config_dirpath = (char*)malloc(sizeof(char)*(strlen(home_dir)+5));
+    snprintf(config_dirpath, strlen(home_dir)+5, "%s/.ds", home_dir);
+    mkdir_p(config_dirpath, 0755);
     char* config_filepath = (char*)malloc(sizeof(char)*(strlen(home_dir)+17));
     snprintf(config_filepath, strlen(home_dir)+17, "%s/.ds/config.json", home_dir);
     FILE *config_file = fopen(config_filepath, "wx");
@@ -1100,6 +1144,8 @@ void ensure_config_files() {
             perror("create config file error!");
             exit(1);             // 其他错误，如没权限
         }
+    } else {
+        fchmod(fileno(config_file), 0600);
     }
 
     if(config_file_existed_flag == 0) {
@@ -1359,7 +1405,8 @@ int main(int argc, char **argv)
     char* msg = (char*) malloc(sizeof(char)*1);
     *msg = '\0';
     struct stat statbuf;
-    if(fstat(STDIN_FILENO, &statbuf)==0 && S_ISFIFO(statbuf.st_mode)) { //从管道获得参数
+    if(fstat(STDIN_FILENO, &statbuf)==0 && 
+            (S_ISFIFO(statbuf.st_mode) || S_ISREG(statbuf.st_mode))) { //从管道或文件获得参数
         const int buffer_size = 1024;
         char buffer[buffer_size];
         int msg_size = 1;
